@@ -1,0 +1,513 @@
+---
+title: "Coding class trajectories"
+author: "Paula Gonzàlez Vila"
+date: "`r format(Sys.time(), '%a/%d/%b')`"
+always_allow_html: true
+output: 
+  bookdown::pdf_document2:
+    toc: false
+---
+
+```{r setup, include=FALSE}
+# global options for the entire .Rmd. 
+knitr::opts_chunk$set(echo=FALSE, warning=FALSE, message=FALSE, linewidth=60)
+
+# libraries, directory and options used:
+library('tidyverse')
+library('rstatix')
+library("expss")
+library('haven')
+library('foreign')
+library("gtsummary")
+library("readxl")
+library("ggplot2")
+library("ggpmisc")
+library("tinytex")
+library("reshape2")
+
+setwd("")
+options(scipen=999)
+
+My_Theme = theme(
+  axis.title.x = element_text(size = 14),
+  axis.title.y = element_text(size = 14),
+  plot.title = element_text(size = 16),
+  text = element_text(size = 14),
+  axis.text.x = element_text(color="black"),
+  axis.text.y = element_text(color="black"),
+  panel.grid.minor = element_blank(),
+  gridExtra::grid.arrange(ggplot(), bottom="Bottom Title")
+)
+```
+
+
+# Create data and test one class trajectory
+
+We import our data set which includes 20 observations, their ID and variables of interest such as relative class at 5 different points of their life (variables `class_origin, class_ago, class_middle, class_recent, class_now`), country of origin, motherhood moment, and years since migration (if relevant).
+
+The data looks like this:
+
+```{r maternidad, echo=FALSE}
+
+datamaternity <- read_excel("data.xlsx",
+                            sheet="data", col_names = TRUE)
+
+id_vars <- setdiff(names(datamaternity), c("class_origin", "class_ago",
+                                  "class_middle", "class_recent", "class_now"))
+
+long_data <- melt(datamaternity, id.vars = id_vars, 
+                  variable.name = "moment", 
+                  value.name = "class")
+
+moment_mapping <- c(
+  "class_origin" = -4,
+  "class_ago" = -3,
+  "class_middle" = -2,
+  "class_recent" = -1,
+  "class_now" = 0
+)
+long_data$moment <- moment_mapping[long_data$moment]
+cross_data <- subset(long_data, moment == mom_motherhood)
+
+head(cross_data)
+```
+\newpage
+
+We graph out the class trajectory of each mother interviewed, illustrating the evolution of their social class from their youth (their family of origin's) until the time of the interview. 
+
+In order to do the plot, `ggplot` is used, having previously converted the data to a long format, and each original observation becomes 5 different ones, one for each moment of time when relative social class is recorded. A line is drawn between the points (each observation is now a mother's social class at a given time) that are placed where adequate knowing the horizontal axes is the moment of time and the vertical one represents social class. Vertical lines also indicate possible migration projects, and the intersection with a cross shows the arrival of the first child.
+
+The following example is the trajectory of someone who is from a family of higher social class. A couple years after having a child, she migrates to Spain and suffers a sudden downgrading, seeing her social class descend abruptly.
+
+```{r test, echo=FALSE}
+ggplot(subset(long_data, ID %in% c("YoungChild_Autism_Peru")),
+       aes (x=moment, y=class))+ geom_line(alpha=0.5, size=2)+
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data,
+                             ID %in% c("YoungChild_Autism_Peru")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 5, color = "black", show.legend = TRUE) +
+  labs(title = "Class Evolution Over Time",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  scale_x_continuous(breaks = seq(-4, 1, 0.75),
+                   labels = c(" ", "Youth", " ", " ", " ", "Present ", "")) +
+      ylim(c(0, 1))+ coord_cartesian(ylim = c(0, 1)) +
+    theme_minimal() + My_Theme +
+  theme(legend.title=element_blank(), legend.position = "bottom") +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank")))
+
+```
+
+\newpage
+
+We can also try to graph the class trajectories of all the mothers interviewed at once. The following figure shows them in alphabetical order.
+
+```{r all of them, echo=FALSE}
+
+# Graph of all of them
+all <-ggplot(long_data, aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = cross_data, 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Mothers' Class Evolution Over Time",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+```
+
+\includegraphics[angle=90,width=0.58\textheight]{all.pdf}
+
+\newpage
+
+# Intensive mothers
+
+```{r intensive types, echo=FALSE}
+
+intensive1 <- ggplot(subset(long_data, group %in% c("1")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("1")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Intensive mothers' (Monopoly of motherhood) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+
+intensive2 <- ggplot(subset(long_data, group %in% c("2")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("2")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Intensive mothers' (Journey from class expectations to maternal aspirations) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+intensive3 <- ggplot(subset(long_data, group %in% c("3")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("3")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Intensive mothers' (Frustration due to recent social class downgrading) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+intensive4 <- ggplot(subset(long_data, group %in% c("4")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("4")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Intensive mothers' (Frustration due to sudden infant disabilities) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+intensive1
+intensive2
+intensive3
+intensive4
+```
+
+\newpage
+
+
+# Ambivalent mothers
+
+```{r ambivalent types, echo=FALSE}
+
+ambivalent1 <- ggplot(subset(long_data, group %in% c("5")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("5")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Ambivalent mothers' (Complex downgrading and migrant trajectories) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+
+ambivalent2 <- ggplot(subset(long_data, group %in% c("6")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("6")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Ambivalent mothers' (Functional intensive childrearing) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+ambivalent3 <- ggplot(subset(long_data, group %in% c("7")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("7")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Ambivalent mothers' (Guilt-compensating professional mothers) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+ambivalent1
+ambivalent2
+ambivalent3
+```
+
+\newpage
+
+
+# Extensive mothers
+
+```{r extensive types, echo=FALSE}
+
+extensive1 <- ggplot(subset(long_data, group %in% c("8")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("8")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Extensive mothers' (Technification and outsourcing) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+extensive2 <- ggplot(subset(long_data, group %in% c("9")),
+       aes(x = moment, y = class, group = ID)) +
+  geom_line(aes(color = factor(ID)), size = 1) +
+  geom_vline(aes(xintercept = mom_migration, linetype = "dashed",
+                 color = "Migration to Catalonia"), size = 0.5, show.legend = TRUE) +
+  geom_vline(aes(xintercept = prev_migration, linetype = "dashed",
+                 color = "Previous Migrations"), size = 0.5, show.legend = TRUE) +
+    geom_point(data = subset(cross_data, group %in% c("9")), 
+             aes(x = mom_motherhood, y = class, color = "Arrival of 1st child",
+                 shape = "Arrival of 1st child"), 
+             size = 3, color = "black", show.legend = TRUE) +
+  labs(title = "Extensive mothers' (The illusion of corresponsibility) class evolution",
+       x = "Moment in Time", y = "Relative Class", linetype = "Migration Trajectory",
+       color = "Event Type",shape = "Event Type") +  
+  theme_minimal() + My_Theme +
+  theme(legend.title = element_blank(), legend.position = "right") +
+  scale_y_continuous(breaks = seq(0.00, 1, 0.25)) +
+  scale_x_continuous(breaks = seq(-4, 1, 0.75), 
+                     labels = c(" ", "Youth", " ", " ", " ", "Present", "")) +
+  ylim(c(0, 1)) + coord_cartesian(ylim = c(0, 1)) +
+  scale_color_manual(values = c("Migration to Catalonia" = "black", 
+                                "Previous Migrations" = "grey", 
+                                "Arrival of 1st child" = "black")) + 
+  scale_shape_manual(values = c("Arrival of 1st child" = 4)) +
+    guides(color = guide_legend(order = 1, override.aes = list(shape = NA)),
+         linetype = "none", 
+         shape = guide_legend(order = 2, title = "Event Type",
+                              override.aes = list(linetype = "blank"))) +
+  facet_wrap(~ ID, scales = "free_y")
+
+extensive1
+extensive2
+
+```
+
+
+
+```{r save, include=FALSE}
+
+## SAVE GRAPHS AS PDFs
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/intensive1.pdf",  width = 12, height = 4) 
+intensive1
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/intensive2.pdf",  width = 10, height = 4) 
+intensive2
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/intensive3.pdf",  width = 10, height = 4) 
+intensive3
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/intensive4.pdf",  width = 10, height = 4) 
+intensive4
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/ambivalent1.pdf",  width = 12, height = 4) 
+ambivalent1
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/ambivalent2.pdf",  width = 10, height = 4) 
+ambivalent2
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/ambivalent3.pdf",  width = 10, height = 4) 
+ambivalent3
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/extensive1.pdf",  width = 10, height = 4) 
+extensive1
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/extensive2.pdf",  width = 10, height = 4) 
+extensive2
+dev.off()
+
+pdf(file = "/Users/paula/Library/Mobile Documents/com~apple~CloudDocs/DOCUMENTOS/QUIT/quanti/results mothers/all.pdf",  width = 13, height = 8) 
+all
+dev.off()
+```   
+
+\newpage
+
+# Code appendix
+
+```{r ref.label = knitr::all_labels(), echo=TRUE, eval=FALSE}
+
+```
